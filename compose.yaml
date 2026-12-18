@@ -1,0 +1,19 @@
+services:
+  hermes-agent:
+    build:
+      context: .
+    image: k9s-hermes-agent:v0.23.3
+    restart: unless-stopped
+    init: false # The Hermes image owns PID 1 and includes its own s6 supervision.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HERMES_UID: ${HERMES_UID:-10000}
+      HERMES_GID: ${HERMES_GID:-10000}
+    volumes:
+      - hermes-data:/opt/data
+    command: ["gateway", "run"]
+
+volumes:
+  hermes-data:
