@@ -36,7 +36,7 @@ Hermes state, configuration, sessions, skills, and memory persist in the `hermes
 
 ## Deploy to Kubernetes
 
-Load or push `k9s-hermes-agent:v0.23.3` to a registry accessible by the cluster, then replace the image reference in `k8s/deployment.yaml` if needed.
+The Kubernetes Deployment uses the upstream `nousresearch/hermes-agent:v0.23.3` image directly, pinned by manifest digest, so no image build or push is needed. Node affinity restricts the pod to `mooncake`, the node with the most available resources (16 CPU / ~29 GiB RAM vs ~14 GiB on `iseeyou`), and the PVC uses the `nfs-client` StorageClass (`ReadWriteMany`) so it can be rescheduled to another node if needed.
 
 Create a secret containing provider and messaging credentials:
 
@@ -49,7 +49,12 @@ kubectl apply -f k8s/deployment.yaml
 kubectl -n hermes logs -f deployment/hermes-agent
 ```
 
-The deployment intentionally creates no public Service. Polling gateways such as Telegram and Discord require outbound access only. If a webhook or API server is enabled, expose it behind an authenticated ingress or gateway and configure the corresponding Hermes host, key, and port variables.
+Access the frontend with `kubectl apply -f k8s/service.yaml` (NodePort Service, same ports as the previous Helm install):
+
+- Dashboard (web UI): `http://<node-ip>:30919` — sign in with the `HERMES_DASHBOARD_BASIC_AUTH_*` credentials from the Secret.
+- API server: `http://<node-ip>:30642` — bearer auth via `API_SERVER_KEY` from the Secret.
+
+No Ingress is configured: NodePort over the cluster network is sufficient, and both endpoints are auth-gated. If you need a hostname/TLS, add an Ingress in front of the `hermes-agent` Service (dashboard `9119`, api `8642`) behind your ingress controller. Polling gateways such as Telegram and Discord require outbound access only.
 
 ## Change the default model
 
