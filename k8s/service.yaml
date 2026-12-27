@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-agent
+  namespace: hermes
+spec:
+  type: NodePort
+  sessionAffinity: ClientIP
+  selector:
+    app.kubernetes.io/name: hermes-agent
+  ports:
+    # Frontend (dashboard web UI) — HTTP basic auth from the Secret.
+    - name: dashboard
+      port: 9119
+      targetPort: dashboard
+      nodePort: 30919
+      protocol: TCP
+    # API server — bearer auth via API_SERVER_KEY from the Secret.
+    - name: api
+      port: 8642
+      targetPort: api
+      nodePort: 30642
+      protocol: TCP

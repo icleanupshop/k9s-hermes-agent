@@ -14,13 +14,30 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: hermes-agent
+        app.kubernetes.io/instance: hermes-agent
     spec:
       terminationGracePeriodSeconds: 30
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - mooncake
       containers:
         - name: hermes-agent
-          image: k9s-hermes-agent:v0.23.3
+          image: nousresearch/hermes-agent:v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
           imagePullPolicy: IfNotPresent
           args: ["gateway", "run"]
+          ports:
+            - name: dashboard
+              containerPort: 9119
+              protocol: TCP
+            - name: api
+              containerPort: 8642
+              protocol: TCP
           env:
             - name: HERMES_UID
               value: "10000"
@@ -28,6 +45,20 @@ spec:
               value: "10000"
             - name: GATEWAY_ALLOW_ALL_USERS
               value: "false"
+            # Frontend (dashboard web UI). Basic-auth credentials come from
+            # the hermes-agent-secrets Secret via envFrom below.
+            - name: HERMES_DASHBOARD
+              value: "1"
+            - name: HERMES_DASHBOARD_HOST
+              value: "0.0.0.0"
+            - name: HERMES_DASHBOARD_PORT
+              value: "9119"
+            # API server: bind beyond the pod loopback so the Service can
+            # reach it. API_SERVER_KEY also comes from the Secret.
+            - name: API_SERVER_HOST
+              value: "0.0.0.0"
+            - name: API_SERVER_PORT
+              value: "8642"
           envFrom:
             - secretRef:
                 name: hermes-agent-secrets
