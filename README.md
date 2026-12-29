@@ -16,7 +16,7 @@ Copy the example environment file and add credentials for one model provider and
 cp .env.example .env
 ```
 
-At minimum, configure a supported provider such as `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, or `NOUS_API_KEY`. Do not commit `.env`.
+At minimum, configure a supported provider such as `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, or `NOUS_API_KEY`. Do not commit `.env`. The deployed default model is a local Ollama model (see [Change the default model](#change-the-default-model)), which needs no provider API key.
 
 ## Run locally
 
@@ -58,13 +58,22 @@ No Ingress is configured: NodePort over the cluster network is sufficient, and b
 
 ## Change the default model
 
-Hermes model selection is stored in `/opt/data/config.yaml`, not in `LLM_MODEL`. Configure it interactively once:
+Hermes model selection is stored in `/opt/data/config.yaml`, not in `LLM_MODEL` or any Deployment env var. There is no Helm chart in this repo — the Kubernetes deployment is plain manifests under `k8s/`.
+
+The default model is the local Ollama model on the `mooncake` host: `muse-glimmer-1.5:30b-128k` via `provider: ollama` at `http://ollama:11434/v1` (the `ollama` hostname is mapped to the host's `100.0.0.5` by `hostAliases` in `k8s/deployment.yaml`; Ollama must be listening on `0.0.0.0:11434`). Apply the Deployment, then run:
+
+```bash
+kubectl apply -f k8s/deployment.yaml
+k8s/set-ollama-model.sh
+```
+
+The script backs up `/opt/data/config.yaml`, sets `model.default`, `model.provider`, `model.base_url` and `model.ollama_num_ctx` (131072) in the running pod, and restarts the gateway. To use a different local model, e.g. `MODEL=qwen3.5:9b OLLAMA_NUM_CTX=262144 k8s/set-ollama-model.sh`.
+
+For a local Docker run, configure it interactively once:
 
 ```bash
 docker compose run --rm -it hermes-agent model
 ```
-
-For an unattended Kubernetes setup, persist a prepared `config.yaml` in the `/opt/data` volume before starting the Deployment.
 
 ## Security
 

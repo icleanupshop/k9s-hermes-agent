@@ -17,6 +17,16 @@ spec:
         app.kubernetes.io/instance: hermes-agent
     spec:
       terminationGracePeriodSeconds: 30
+      # Local Ollama runs on the mooncake host itself (OLLAMA_HOST=0.0.0.0:11434,
+      # see /etc/systemd/system/ollama.service.d/99-lan-access.conf). The pod
+      # reaches it as http://ollama:11434/v1; model selection itself lives in
+      # /opt/data/config.yaml (see k8s/set-ollama-model.sh). Ollama has no
+      # authentication — trusted network only. This deployment is pinned to
+      # mooncake by the nodeAffinity below, so 100.0.0.5 is always that host.
+      hostAliases:
+        - ip: "100.0.0.5"
+          hostnames:
+            - "ollama"
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -26,6 +36,27 @@ spec:
                     operator: In
                     values:
                       - mooncake
+      # The nfs-client provisioner creates volume directories as 0777. Hermes
+      # refuses to use its gateway control socket when /opt/data is writable
+      # by other users (unsafe_control_permissions), which leaves the web UI
+      # chat stuck reconnecting. Tighten the mode before Hermes starts.
+      initContainers:
+        - name: fix-data-perms
+          image: nousresearch/hermes-agent:v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
+          imagePullPolicy: IfNotPresent
+          command: ["chmod", "go-w", "/opt/data"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /opt/data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
       containers:
         - name: hermes-agent
           image: nousresearch/hermes-agent:v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
